@@ -5,7 +5,7 @@
 # `tenant_id` is the leading column of the audit_events ORDER BY key, and a tenantless event
 # stores an empty string there (routing resolves null -> _platform, but the event body — which
 # is what the transformer reads — keeps its null tenantId). Publish with "tenantId": "demo" to
-# see realistic per-tenant partition pruning; see examples/getting-started.ipynb section 6.
+# see realistic per-tenant partition pruning.
 #
 # Hot-reloaded: edits are picked up by the local-dir poll within ~5s, no restart.
 tenantId: demo

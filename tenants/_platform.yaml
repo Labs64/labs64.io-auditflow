@@ -34,8 +34,7 @@ pipelines:
         format: json
   # ClickHouse analytics sink — enabled by default; ClickHouse is part of the default compose
   # stack and applies examples/clickhouse/schema.sql on first start. Every event published here
-  # lands in audit.audit_events (query with `just ch-events`; the asserted round trip is
-  # section 6 of examples/getting-started.ipynb).
+  # lands in audit.audit_events (query with `just ch-events`).
   # Tenant config is hot-reloaded, so flipping `enabled` takes effect within ~5s, no restart.
   - name: clickhouse-analytics
     enabled: true

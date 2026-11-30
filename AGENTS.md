@@ -104,8 +104,8 @@ just down        # stop   |   just clean = also remove volumes
 ```
 
 ClickHouse is in the default stack as a **queryable** sink for the local flow. The end-to-end round
-trip lives in `examples/getting-started.ipynb` **section 6** — publish → poll → `SELECT` → assert
-the column contract (keep new local-flow checks there, not in a shell script). `just ch-events` /
+trip is written up in `labs64.io-docs` (`development/auditflow-development`, "Check the ClickHouse column
+contract"); the transformer side of that contract is `test_audit_clickhouse_contract.py`. `just ch-events` /
 `just ch-stats` / `just ch "<SQL>"` query it ad hoc; `just ch-seed` publishes a synthetic
 API + Payment Gateway event stream to query against. Pipelines are enabled in `tenants/demo.yaml` and
 `tenants/_platform.yaml`.

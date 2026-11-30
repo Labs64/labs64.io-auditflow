@@ -68,8 +68,7 @@ services:
   # infrastructure): the clickhouse-analytics pipeline is enabled in ./tenants/demo.yaml and
   # ./tenants/_platform.yaml, so `just up` gives a working publish → sink → query
   # round trip out of the box.
-  # Query it with `just ch-events` / `just ch "<SQL>"`; the end-to-end round trip with
-  # assertions is section 6 of examples/getting-started.ipynb.
+  # Query it with `just ch-events` / `just ch "<SQL>"`.
   clickhouse:
     image: clickhouse/clickhouse-server:26.10-alpine
     container_name: auditflow-clickhouse

@@ -34,7 +34,6 @@ _urls:
     @echo "  SQS (just up sqs):  http://localhost:9324   (ElasticMQ; aws --endpoint-url ... sqs list-queues)"
     @echo "  ClickHouse Play:    http://localhost:8123/play  (auditflow/auditflow)"
     @echo ""
-    @echo "  ClickHouse round trip: just notebook-getting-started  (section 6)"
     @echo "  Demo event data:       just ch-seed"
     @echo "  OTel Collector:     localhost:4317 (gRPC) / localhost:4318 (HTTP)"
     @echo "  Grafana:            http://localhost:3000   (admin/admin)"
@@ -137,9 +136,6 @@ test-e2e:
 # ClickHouse (default stack — see the clickhouse-analytics pipeline in tenants/_platform.yaml)
 # ─────────────────────────────────────────────────────────────────────────────
 
-# The publish → sink → query round trip is covered by examples/getting-started.ipynb
-# (section 6) — run it with `just notebook-getting-started`.
-
 # Run a SQL query against the ClickHouse audit database
 ch query:
     @docker compose exec -T clickhouse clickhouse-client \
@@ -171,13 +167,8 @@ ch-seed *args:
     @python3 examples/clickhouse/seed_events.py {{ args }}
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Example notebooks
+# Example notebook
 # ─────────────────────────────────────────────────────────────────────────────
-
-# Open the getting-started notebook in JupyterLab
-notebook-getting-started:
-    @echo "Prerequisites: pip install jupyter requests && just up"
-    jupyter lab examples/getting-started.ipynb
 
 # Open the load-testing notebook in JupyterLab
 notebook-load-test:
