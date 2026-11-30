@@ -294,7 +294,7 @@ def main() -> int:
         print(
             "\nThe v1 contract is frozen: additive changes only. A genuine breaking change "
             "needs a v2 spec (new file, new major version), not an edit to openapi-audit-v1.yaml. "
-            "See the compatibility promise in README.md."
+            "See the v1 compatibility promise in labs64.io-docs (modules/auditflow/features)."
         )
         return 1
 

@@ -5,7 +5,7 @@ Documentation    The DLQ operator endpoint, ``/actuator/dlq/<tenantId>``, throug
 ...              bad input is answered. Replay itself is dlq_replay.robot's subject.
 ...
 ...              The endpoint is an actuator, not part of the OpenAPI contract: its behaviour is described
-...              in DEVELOPERS.md ("Observability" endpoint table) and the backend's DlqEndpoint, which is
+...              in labs64.io-docs (modules/auditflow/operations) and the backend's DlqEndpoint, which is
 ...              what these cases follow. It stays in this suite because it is the only way an edge client
 ...              can see what AuditFlow dead-lettered.
 ...

@@ -1,6 +1,6 @@
 # Fixture cases for ../_platform.yaml: each event must be routed to exactly the `expect` pipelines.
 # Checked by auditflow-be TenantFixturesTest (mvn test) and, against a running backend, by
-# POST /actuator/pipelines/_platform {"cases": [...]} (see DEVELOPERS.md, "Pipeline dry run").
+# POST /actuator/pipelines/_platform {"cases": [...]} (see labs64.io-docs/modules/auditflow/configuring-pipelines, "Pipeline dry run and tenant fixtures").
 cases:
   - name: an ordinary event goes to logging and analytics
     event: {eventType: api.call, sourceSystem: netlicensing/core}
