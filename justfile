@@ -165,12 +165,3 @@ ch-shell:
 # Publish synthetic NetLicensing and Payment Gateway events to query against
 ch-seed *args:
     @python3 examples/clickhouse/seed_events.py {{ args }}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Example notebook
-# ─────────────────────────────────────────────────────────────────────────────
-
-# Open the load-testing notebook in JupyterLab
-notebook-load-test:
-    @echo "Prerequisites: pip install jupyter requests && just up"
-    jupyter lab examples/load-tests.ipynb
