@@ -1,18 +1,18 @@
-fastapi==0.163.1
-uvicorn==0.54.0
+fastapi==0.168.3
+uvicorn==0.58.0
 
 requests==2.34.2
-python-multipart==0.0.33
+python-multipart==0.0.37
 
 # AWS sinks
-boto3==1.44.3
+boto3==1.45.4
 
 # Google Cloud sinks
-google-cloud-storage==3.17.1
+google-cloud-storage==3.18.2
 
 # Azure sinks
 azure-storage-blob==12.31.1
 
 # Database sinks
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.10
 cryptography==51.0.1  # Ed25519 signatures of archive digest records (integrity.py)

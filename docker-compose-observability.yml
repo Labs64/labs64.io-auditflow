@@ -28,7 +28,7 @@
 services:
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.163.2
+    image: otel/opentelemetry-collector-contrib:0.167.0
     container_name: auditflow-otel-collector
     command: ["--config=/etc/otel/config.yaml"]
     volumes:
@@ -40,7 +40,7 @@ services:
       - auditflow-net
 
   tempo:
-    image: grafana/tempo:3.1.1
+    image: grafana/tempo:3.1.2
     container_name: auditflow-tempo
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     user: "0:0"
@@ -53,7 +53,7 @@ services:
       - auditflow-net
 
   loki:
-    image: grafana/loki:3.7.10
+    image: grafana/loki:3.7.11
     container_name: auditflow-loki
     command: ["-config.file=/etc/loki/loki.yaml"]
     user: "0:0"
@@ -67,7 +67,7 @@ services:
 
   prometheus:
     # quay.io, like the kube-prometheus-stack chart (not Docker Hub's prom/prometheus).
-    image: quay.io/prometheus/prometheus:v3.16.0-distroless
+    image: quay.io/prometheus/prometheus:v3.17.0-distroless
     container_name: auditflow-prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -85,7 +85,7 @@ services:
       - auditflow-net
 
   grafana:
-    image: grafana/grafana:13.3.1
+    image: grafana/grafana:13.4.1
     container_name: auditflow-grafana
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin

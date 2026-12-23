@@ -71,7 +71,7 @@ services:
   # Query it with `just ch-events` / `just ch "<SQL>"`; the end-to-end round trip with
   # assertions is section 6 of examples/getting-started.ipynb.
   clickhouse:
-    image: clickhouse/clickhouse-server:26.10-alpine
+    image: clickhouse/clickhouse-server:26.12-alpine
     container_name: auditflow-clickhouse
     ports:
       - "8123:8123"    # HTTP interface  →  http://localhost:8123/play
@@ -149,7 +149,7 @@ services:
   # exec-plugin (--cerbos-output); mounted here read-only.
   # ─────────────────────────────────────────────────────────────────────────────
   cerbos:
-    image: ghcr.io/cerbos/cerbos:0.57.0
+    image: ghcr.io/cerbos/cerbos:0.58.0
     container_name: auditflow-cerbos
     command: ["server"]
     hostname: cerbos
