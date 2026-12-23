@@ -23,7 +23,7 @@
         <!-- API VERSIONS -->
         <audit.version>v1</audit.version>
         <!-- DEPENDENCIES (shared versions and Spring Boot BOM overrides come from labs64io-parent) -->
-        <spring-cloud.version>2025.1.6</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <kubernetes-client.version>8.0.0</kubernetes-client.version>
         <aws-sdk.version>2.61.3</aws-sdk.version>
         <bouncycastle.version>1.87</bouncycastle.version>
