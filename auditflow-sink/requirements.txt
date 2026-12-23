@@ -15,4 +15,4 @@ azure-storage-blob==12.31.1
 
 # Database sinks
 psycopg[binary]==3.3.9
-cryptography==50.0.2  # Ed25519 signatures of archive digest records (integrity.py)
+cryptography==51.0.1  # Ed25519 signatures of archive digest records (integrity.py)
