@@ -29,9 +29,9 @@ public class BrokerEnvironmentPostProcessor implements EnvironmentPostProcessor,
     static final String PROPERTY_SOURCE_NAME = "auditflowBrokerExclusions";
 
     static final List<String> RABBIT_AUTO_CONFIGURATIONS = List.of(
-            "org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration",
-            "org.springframework.boot.amqp.autoconfigure.health.RabbitHealthContributorAutoConfiguration",
-            "org.springframework.boot.amqp.autoconfigure.metrics.RabbitMetricsAutoConfiguration");
+            "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration",
+            "org.springframework.boot.rabbitmq.autoconfigure.health.RabbitHealthContributorAutoConfiguration",
+            "org.springframework.boot.rabbitmq.autoconfigure.metrics.RabbitMetricsAutoConfiguration");
 
     @Override
     public void postProcessEnvironment(final ConfigurableEnvironment environment,
