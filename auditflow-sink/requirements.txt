@@ -5,7 +5,7 @@ requests==2.34.2
 python-multipart==0.0.37
 
 # AWS sinks
-boto3==1.45.4
+boto3==1.45.5
 
 # Google Cloud sinks
 google-cloud-storage==3.18.2
