@@ -156,7 +156,7 @@ eventTime far in the past is rejected
 
 eventTime that is not a timestamp is rejected
     [Template]    Event With Field Should Be Rejected
-    eventTime    not-a-date    Malformed
+    eventTime    not-a-date    eventTime
 
 # --- eventId and the response headers --------------------------------------------------------------
 
@@ -194,7 +194,7 @@ Retrying with the same eventId is accepted and keeps the id
 
 eventId that is not a UUID is rejected
     [Template]    Event With Field Should Be Rejected
-    eventId    not-a-uuid    Malformed
+    eventId    not-a-uuid    eventId
 
 Receipt time is server-assigned and ignores a client timestamp
     [Documentation]    timestamp is readOnly: a publisher cannot backdate the receipt time. The
