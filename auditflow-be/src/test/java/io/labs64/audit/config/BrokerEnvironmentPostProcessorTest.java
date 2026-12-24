@@ -54,4 +54,11 @@ class BrokerEnvironmentPostProcessorTest {
         assertThat(excludes(environment)).startsWith("org.example.RedisAutoConfiguration")
                 .containsAll(BrokerEnvironmentPostProcessor.RABBIT_AUTO_CONFIGURATIONS);
     }
+
+    @Test
+    void everyExcludedAutoConfigurationExists() {
+        // Boot ignores an unknown name in spring.autoconfigure.exclude, so a class it moved would silently stop being excluded.
+        assertThat(BrokerEnvironmentPostProcessor.RABBIT_AUTO_CONFIGURATIONS)
+                .allSatisfy(name -> assertThat(Class.forName(name)).isNotNull());
+    }
 }

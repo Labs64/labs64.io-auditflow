@@ -15,7 +15,7 @@
     <parent>
         <groupId>io.labs64</groupId>
         <artifactId>labs64io-parent</artifactId>
-        <version>0.1.7</version>
+        <version>0.1.8</version>
         <relativePath />
     </parent>
 
@@ -23,7 +23,7 @@
         <!-- API VERSIONS -->
         <audit.version>v1</audit.version>
         <!-- DEPENDENCIES (shared versions and Spring Boot BOM overrides come from labs64io-parent) -->
-        <spring-cloud.version>2025.1.6</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <kubernetes-client.version>8.0.0</kubernetes-client.version>
         <aws-sdk.version>2.61.3</aws-sdk.version>
         <bouncycastle.version>1.87</bouncycastle.version>
@@ -178,7 +178,7 @@
         <!-- Message broker: auditflow.broker.type picks the adapter (broker/rabbit, broker/sqs). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-amqp</artifactId>
+            <artifactId>spring-boot-starter-rabbitmq</artifactId>
         </dependency>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
