@@ -26,6 +26,7 @@
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <kubernetes-client.version>8.0.0</kubernetes-client.version>
         <aws-sdk.version>2.61.7</aws-sdk.version>
+        <jnats.version>2.27.0</jnats.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <vertx.version>5.2.5</vertx.version>
         <!-- OpenAPI auth preprocessor paths -->
@@ -175,7 +176,7 @@
         </dependency>
 
         <!-- Spring Cloud SDK -->
-        <!-- Message broker: auditflow.broker.type picks the adapter (broker/rabbit, broker/sqs). -->
+        <!-- Message broker: auditflow.broker.type picks the adapter (broker/rabbit, broker/sqs, broker/nats). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-rabbitmq</artifactId>
@@ -206,6 +207,23 @@
                     <artifactId>netty-nio-client</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.nats</groupId>
+            <artifactId>jnats</artifactId>
+            <version>${jnats.version}</version>
+            <exclusions>
+                <!-- The LTS build of the same org.bouncycastle classes as bcprov-jdk18on below: only one may be on the classpath. -->
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-lts8on</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- NKey signatures of the NATS client (credentials file, NKey seed). -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.cloud</groupId>
@@ -264,6 +282,12 @@
         <dependency>
             <groupId>io.projectreactor</groupId>
             <artifactId>reactor-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- A real NATS server for the JetStream adapter's integration tests (skipped without Docker). -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

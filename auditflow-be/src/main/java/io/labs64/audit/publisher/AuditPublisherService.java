@@ -20,7 +20,7 @@ import io.labs64.audit.service.RedactionService;
 /**
  * Publishes accepted events to the ingest destination and waits until the broker stored them: the
  * API answers 200 only then (RabbitMQ: publisher confirm on a durable queue; SQS: SendMessage
- * succeeded). A failure is one the client sees as 503 and retries with the same {@code eventId}; an
+ * succeeded; NATS: JetStream publish ack). A failure is one the client sees as 503 and retries with the same {@code eventId}; an
  * event larger than the broker accepts is rejected up front ({@link #tooLarge}), as 413.
  */
 @Service

@@ -83,12 +83,7 @@ public class RabbitTopology {
 
     /** The shortest delay tier that is at least {@code delay} (the longest tier if none is). */
     static Duration tierFor(Duration delay) {
-        for (Duration tier : RetryPolicy.TIERS) {
-            if (tier.compareTo(delay) >= 0) {
-                return tier;
-            }
-        }
-        return RetryPolicy.TIERS.get(RetryPolicy.TIERS.size() - 1);
+        return RetryPolicy.tierFor(delay);
     }
 
     /** Where a publish to {@code destination} goes. */

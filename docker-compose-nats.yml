@@ -1,0 +1,45 @@
+# AuditFlow — NATS JetStream overlay
+#
+# Runs the backend with the NATS JetStream broker adapter (auditflow.broker.type=nats) instead of RabbitMQ.
+# The backend creates its streams and consumers on first use (auditflow.broker.nats.streams.create). RabbitMQ
+# still starts (the base stack depends on it) but is not used.
+#
+#   just up nats        # stack on NATS (combine with obs: just up nats obs)
+#
+# Monitoring: http://localhost:8222/jsz?consumers=true ; or the CLI:
+#   docker run --rm -it --network host natsio/nats-box nats --user auditflow --password auditflow stream report
+#
+# The integration tests of the adapter (auditflow-be, NatsServer.java) read the image from this file.
+
+services:
+
+  nats:
+    image: nats:2.15-alpine
+    container_name: auditflow-nats
+    command: ["--jetstream", "--store_dir", "/data", "--http_port", "8222",
+              "--user", "${NATS_USERNAME:-auditflow}", "--pass", "${NATS_PASSWORD:-auditflow}"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - auditflow-net
+
+  backend:
+    environment:
+      AUDITFLOW_BROKER_TYPE: nats
+      AUDITFLOW_BROKER_NATS_SERVERS: nats://nats:4222
+      AUDITFLOW_BROKER_NATS_USERNAME: ${NATS_USERNAME:-auditflow}
+      AUDITFLOW_BROKER_NATS_PASSWORD: ${NATS_PASSWORD:-auditflow}
+    depends_on:
+      nats:
+        condition: service_healthy
+
+volumes:
+  nats-data:

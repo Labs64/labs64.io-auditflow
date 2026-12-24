@@ -6,13 +6,13 @@ import io.labs64.audit.delivery.BrokerPublishException;
 
 /**
  * The broker port: everything the application needs from a message broker. One adapter is active,
- * chosen by {@code auditflow.broker.type} ({@code rabbitmq} or {@code sqs}); the consumers of each
- * adapter feed {@link IngestConsumer} and {@code DeliveryWorker}.
+ * chosen by {@code auditflow.broker.type} ({@code rabbitmq}, {@code sqs} or {@code nats}); the consumers
+ * of each adapter feed {@link IngestConsumer} and {@code DeliveryWorker}.
  *
  * <p>Contract every adapter keeps:</p>
  * <ul>
  *   <li>a publish counts as stored only when the broker durably accepted it (RabbitMQ: publisher
- *       confirm and routable; SQS: a successful SendMessage);</li>
+ *       confirm and routable; SQS: a successful SendMessage; NATS: a JetStream publish ack);</li>
  *   <li>a consumed message is removed only after the consumer returned without throwing; a throw
  *       makes it available again (redelivered);</li>
  *   <li>delivery is at least once: callers are idempotent on redelivery.</li>

@@ -9,7 +9,7 @@ spring:
   application:
     name: auditflow-backend
 
-  # RabbitMQ connection (auditflow.broker.type=rabbitmq; ignored with sqs)
+  # RabbitMQ connection (auditflow.broker.type=rabbitmq; ignored with sqs and nats)
   rabbitmq:
     host: rabbitmq.default.svc.cluster.local
     port: 5672
@@ -176,17 +176,20 @@ auditflow:
     max-future: PT5M     # clock skew between publisher and server
     max-age: P1095D      # oldest backfill accepted (the shipped ClickHouse retention)
   # Message broker of the two-stage delivery model (package broker/; topology: broker/rabbit/RabbitTopology,
-  # broker/sqs/SqsQueueNames).
+  # broker/sqs/SqsQueueNames, broker/nats/NatsNames).
   broker:
-    # guest/guest stops the start unless this is true, which only a local stack should set.
+    # RabbitMQ's guest/guest, or NATS without any authentication, stops the start unless this is true, which
+    # only a local stack should set.
     allow-default-credentials: ${AUDITFLOW_BROKER_ALLOW_DEFAULT_CREDENTIALS:false}
-    # rabbitmq (default; spring.rabbitmq.* above) or sqs (Amazon SQS; auditflow.broker.sqs.* below).
+    # rabbitmq (default; spring.rabbitmq.* above), sqs (Amazon SQS; auditflow.broker.sqs.* below) or
+    # nats (NATS JetStream; auditflow.broker.nats.* below).
     type: ${AUDITFLOW_BROKER_TYPE:rabbitmq}
     # RabbitMQ: classic (default) or quorum (replicated; for multi-node brokers such as an Amazon MQ
     # cluster). Applies to the delivery, delay and DLQ queues; changing it needs the queues deleted first.
     queue-type: ${AUDITFLOW_BROKER_QUEUE_TYPE:classic}
     # How long a publish waits for the broker to store it before it counts as failed (503 at ingest):
-    # the RabbitMQ publisher confirm, or the SQS SendMessage call including the SDK's own retries.
+    # the RabbitMQ publisher confirm, the SQS SendMessage call including the SDK's own retries, or the
+    # JetStream publish ack.
     confirm-timeout: PT5S
     # Amazon SQS (type=sqs). Credentials and region: AWS SDK default chain (IRSA / EKS Pod Identity sets
     # both). Differences to RabbitMQ: at most 1 MiB per event (ingest answers 413 above it), messages
@@ -211,6 +214,72 @@ auditflow:
       # How long a DLQ inspect/replay/purge holds the entries it looked at.
       scan-visibility-timeout: PT5M
       max-connections: 100
+    # NATS JetStream (type=nats). Events up to the server's max_payload (1 MiB by default; ingest answers 413
+    # above it). A replay of DLQ entries works as on every broker; see ingest-retention for replaying events.
+    nats:
+      # Comma-separated; the other servers of a cluster are discovered. Never with credentials in the URL.
+      servers: ${AUDITFLOW_BROKER_NATS_SERVERS:nats://nats.default.svc.cluster.local:4222}
+      # One of: username + password, token, credentials (the content of a .creds file), credentials-file (its
+      # path; read again on every reconnect), nkey-seed. Or a client certificate alone (tls.bundle).
+      auth:
+        username: ${AUDITFLOW_BROKER_NATS_USERNAME:}
+        password: ${AUDITFLOW_BROKER_NATS_PASSWORD:}
+        token: ${AUDITFLOW_BROKER_NATS_TOKEN:}
+        credentials: ${AUDITFLOW_BROKER_NATS_CREDENTIALS:}
+        credentials-file: ${AUDITFLOW_BROKER_NATS_CREDENTIALS_FILE:}
+        nkey-seed: ${AUDITFLOW_BROKER_NATS_NKEY_SEED:}
+      tls:
+        # Require TLS, trusting the JVM's CAs. The server's certificate must match its host name.
+        enabled: ${AUDITFLOW_BROKER_NATS_TLS_ENABLED:false}
+        # Require TLS with a Spring Boot SSL bundle (spring.ssl.bundle.pem.<name> or .jks.<name>): a private CA
+        # as truststore, a client certificate (mutual TLS) as keystore.
+        bundle: ${AUDITFLOW_BROKER_NATS_TLS_BUNDLE:}
+        # Only for a server with `handshake_first`.
+        handshake-first: false
+      connection-timeout: PT5S
+      # Reconnects are unlimited; this is the pause between two rounds through the servers.
+      reconnect-wait: PT2S
+      # A dead connection is noticed after about two of these.
+      ping-interval: PT30S
+      streams:
+        # Create missing streams and consumers. With false they must exist beforehand, and are never changed.
+        # A stream that exists is used as it is, so changing a value below needs the stream edited too.
+        create: ${AUDITFLOW_BROKER_NATS_STREAMS_CREATE:true}
+        # Streams: <name-prefix>ingest, ingest-dlq, delivery, delay, dlq, quarantine.
+        name-prefix: ${AUDITFLOW_BROKER_NATS_STREAMS_NAME_PREFIX:labs64-audit-}
+        # Subjects: <subject-prefix>ingest, ingest-dlq, delivery, delay.<tier>, dlq.<tenant>, quarantine.
+        subject-prefix: ${AUDITFLOW_BROKER_NATS_STREAMS_SUBJECT_PREFIX:labs64.audit.}
+        # 3 on a cluster: with 1 the loss of one server's disk loses the events buffered there.
+        replicas: ${AUDITFLOW_BROKER_NATS_STREAMS_REPLICAS:1}
+        storage: file          # file | memory (lost with the server; tests only)
+        # Size limit of each stream, -1 = the account's. A full stream refuses new messages (503 at ingest), it
+        # never drops old ones.
+        max-bytes: -1
+        # workqueue: an ingested event is removed once it was routed. limits: it stays for ingest-max-age, so it
+        # can be replayed (consumers.ingest-start-time). An event not routed within ingest-max-age is then lost:
+        # keep it well above the longest outage to survive.
+        ingest-retention: workqueue
+        ingest-max-age: P7D
+        # Age limit of the DLQ, ingest DLQ and quarantine streams; PT0S = until replayed or purged.
+        dlq-max-age: PT0S
+      consumers:
+        # All pods share this durable consumer, which keeps their position over restarts. To replay ingested events
+        # (ingest-retention=limits), set a new name together with ingest-start-time. Deliveries that succeeded
+        # within idempotency.done-ttl are skipped; older ones are delivered again.
+        ingest-durable: ${AUDITFLOW_BROKER_NATS_CONSUMERS_INGEST_DURABLE:auditflow-ingest}
+        # ISO-8601 instant; read only when the consumer is created. Empty = everything in the stream.
+        ingest-start-time: ${AUDITFLOW_BROKER_NATS_CONSUMERS_INGEST_START_TIME:}
+        # How long an idle consumer waits per pull; also how long a stop can take on an idle queue.
+        wait-time: PT5S
+        # A message is handed out again when it was not acknowledged for this long (a pod died). The delivery value
+        # must cover one whole batch (sink calls with their retries).
+        ingest-ack-wait: PT1M
+        delivery-ack-wait: PT10M
+        # Unacknowledged messages of all pods together, per stage. Keep it above
+        # pods x delivery.concurrency x delivery.batch-size, or pods sit idle.
+        max-ack-pending: 5000
+      # How often the auditflow.nats.* backlog metrics are read from the server.
+      metrics-interval: PT15S
   # Ingest stage (router). A message the router cannot handle is retried here, then moved to the
   # ingest DLQ (/actuator/dlq/<tenant> lists it as a legacy entry).
   ingest:
