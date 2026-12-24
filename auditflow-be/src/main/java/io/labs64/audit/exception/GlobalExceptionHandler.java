@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import com.fasterxml.jackson.databind.JsonMappingException.Reference;
+import tools.jackson.core.JacksonException.Reference;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -97,7 +97,7 @@ public class GlobalExceptionHandler {
         String message;
         if (ex.getCause() instanceof InvalidFormatException ife) {
             String field = ife.getPath().stream()
-                    .map(Reference::getFieldName)
+                    .map(Reference::getPropertyName)
                     .filter(Objects::nonNull)
                     .collect(Collectors.joining("."));
             message = field.isBlank()

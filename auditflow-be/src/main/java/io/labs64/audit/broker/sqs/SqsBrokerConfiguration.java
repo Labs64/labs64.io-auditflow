@@ -15,7 +15,7 @@ import org.springframework.util.StringUtils;
 import io.labs64.audit.broker.Destination;
 import io.labs64.audit.broker.IngestConsumer;
 import io.labs64.audit.delivery.DeliveryWorker;
-import software.amazon.awssdk.http.apache.ApacheHttpClient;
+import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.SqsClientBuilder;
@@ -35,7 +35,7 @@ public class SqsBrokerConfiguration {
     @Bean(destroyMethod = "close")
     public SqsClient sqsClient(SqsBrokerProperties properties) {
         SqsClientBuilder builder = SqsClient.builder()
-                .httpClientBuilder(ApacheHttpClient.builder().maxConnections(Math.max(10, properties.getMaxConnections())));
+                .httpClientBuilder(Apache5HttpClient.builder().maxConnections(Math.max(10, properties.getMaxConnections())));
         if (StringUtils.hasText(properties.getRegion())) {
             builder.region(Region.of(properties.getRegion()));
         }

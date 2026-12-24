@@ -184,7 +184,7 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>sqs</artifactId>
             <exclusions>
-                <!-- Only the synchronous client is used (apache-client); Netty comes from reactor-netty. -->
+                <!-- Only the synchronous client is used (apache5-client); Netty comes from reactor-netty. -->
                 <exclusion>
                     <groupId>software.amazon.awssdk</groupId>
                     <artifactId>netty-nio-client</artifactId>
@@ -194,7 +194,7 @@
         <!-- The SQS client's HTTP client, configured directly (connection pool size). -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
-            <artifactId>apache-client</artifactId>
+            <artifactId>apache5-client</artifactId>
         </dependency>
         <!-- IRSA on EKS: the default credentials chain needs STS for the web identity token. -->
         <dependency>
