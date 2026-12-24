@@ -15,13 +15,13 @@ For codebase questions, run `graphify query "<question>"` when graphify-out/grap
 | `auditflow-sink/` | Sink | Python, FastAPI | 8082 |
 | `auditflow-api/` | API contract + client (shared, validated models) | Java 17, Maven | n/a |
 
-Root files: `justfile` (task runner), `docker-compose.yml` (local stack), `docker-compose-observability.yml` (observability overlay via `just up obs`), `docker-compose-sqs.yml` (backend on Amazon SQS via ElasticMQ, `just up sqs`).
+Root files: `justfile` (task runner), `docker-compose.yml` (local stack), `docker-compose-observability.yml` (observability overlay via `just up obs`), `docker-compose-sqs.yml` (backend on Amazon SQS via ElasticMQ, `just up sqs`), `docker-compose-nats.yml` (backend on NATS JetStream, `just up nats`).
 
 ## Data flow
 
 ```
 POST /audit/publish  (direct; via gateway: /auditflow/api/v1/audit/publish — Traefik owns and strips the version prefix)
-    → AuditPublisherService → broker (RabbitMQ or Amazon SQS) ingest
+    → AuditPublisherService → broker (RabbitMQ, Amazon SQS or NATS JetStream) ingest
     → IngestConsumer → AuditService.processAuditEvent()
     → for each enabled pipeline:
         TransformationService → POST http://transformer:8081/transform/{name}
@@ -29,9 +29,9 @@ POST /audit/publish  (direct; via gateway: /auditflow/api/v1/audit/publish — T
 ```
 
 - **AuditFlow is a router/pipeline, NOT a system of record — settled decision, do not reopen.** It has **no database of its own**: no Postgres, no event store. Do not propose or add one. AuditFlow ingests → redacts → routes → delivers; the configured **sinks** (OpenSearch, ClickHouse, S3/GCS/Azure Blob, Splunk, Snowflake, Database, …) are the systems of record and own persistence/retention/query. Durability = confirmed broker buffering + per-pipeline retries over hours + per-tenant DLQ (`/actuator/dlq/<tenantId>`, replayable or purgeable) + the sink. Redis is dedup-only (idempotency TTL), not storage. "Store audit events in AuditFlow" is out of scope by design — point a pipeline at a durable sink instead.
-- Backend is both producer and consumer of the same broker. **Brokers: RabbitMQ (default) or Amazon SQS**, picked by `auditflow.broker.type` (Kafka is not supported). Everything outside `broker/` talks to the port `broker/MessageBroker` (`BrokerMessage`, `Destination`: ingest, ingest DLQ, delivery, delay, tenant DLQ, quarantine); broker types and SDKs appear only in the adapters `broker/rabbit/` and `broker/sqs/`, each a `@ConditionalOnProperty` configuration with its own consumers feeding `IngestConsumer` and `DeliveryWorker.process`. A new broker is a new adapter package, nothing else. `BrokerEnvironmentPostProcessor` keeps Boot's RabbitMQ auto-configuration out when the broker is not RabbitMQ.
-- Two stages: the router (`AuditService`) turns an event into one delivery message per matching pipeline on the delivery queue; `DeliveryWorker` delivers via `PipelineExecutor` and settles each message as delivered, deferred (backpressure, no attempt spent), retried (delay tiers 5s…3h, `RetryPolicy.TIERS`) or dead-lettered to the tenant's DLQ. RabbitMQ (`broker/rabbit/RabbitTopology`): delay queues with TTL + dead-letter exchange, DLQ `labs64-audit-dlq.<tenant>`; the ingest queue/DLQ keep the exact names and arguments the former Spring Cloud Stream binder declared — never change them, existing brokers reject a different declaration. SQS (`broker/sqs/SqsQueueNames`): `<prefix>ingest|ingest-dlq|delivery|quarantine|dlq-<tenant>`, delays as per-message delays (> 15 min re-parked via a not-before header), all headers in one JSON message attribute, 1 MiB per message (ingest answers 413 above it), 14-day retention.
-- Every publish waits until the broker stored it (`MessageBroker.publishEach`: RabbitMQ publisher confirm via `ConfirmingPublisher`, SQS a successful `SendMessage`); `/audit/publish` answers 200 only after it. Ack a consumed message only after its outcome is stored. An ingest message the router cannot handle is retried 3× in place, then moved to the ingest DLQ (`IngestConsumer`, header `x-exception-message`).
+- Backend is both producer and consumer of the same broker. **Brokers: RabbitMQ (default), Amazon SQS or NATS JetStream**, picked by `auditflow.broker.type` (Kafka is not supported). Everything outside `broker/` talks to the port `broker/MessageBroker` (`BrokerMessage`, `Destination`: ingest, ingest DLQ, delivery, delay, tenant DLQ, quarantine); broker types and SDKs appear only in the adapters `broker/rabbit/`, `broker/sqs/` and `broker/nats/`, each a `@ConditionalOnProperty` configuration with its own consumers feeding `IngestConsumer` and `DeliveryWorker.process`. A new broker is a new adapter package, nothing else. `BrokerEnvironmentPostProcessor` keeps Boot's RabbitMQ auto-configuration out when the broker is not RabbitMQ.
+- Two stages: the router (`AuditService`) turns an event into one delivery message per matching pipeline on the delivery queue; `DeliveryWorker` delivers via `PipelineExecutor` and settles each message as delivered, deferred (backpressure, no attempt spent), retried (delay tiers 5s…3h, `RetryPolicy.TIERS`) or dead-lettered to the tenant's DLQ. RabbitMQ (`broker/rabbit/RabbitTopology`): delay queues with TTL + dead-letter exchange, DLQ `labs64-audit-dlq.<tenant>`; the ingest queue/DLQ keep the exact names and arguments the former Spring Cloud Stream binder declared — never change them, existing brokers reject a different declaration. SQS (`broker/sqs/SqsQueueNames`): `<prefix>ingest|ingest-dlq|delivery|quarantine|dlq-<tenant>`, delays as per-message delays (> 15 min re-parked via a not-before header), all headers in one JSON message attribute, 1 MiB per message (ingest answers 413 above it), 14-day retention. NATS (`broker/nats/NatsNames`, `NatsTopology`): streams `<prefix>ingest|ingest-dlq|delivery|delay|dlq|quarantine`, the DLQ stream with one subject per tenant, one subject **and consumer** per delay tier (so parked retries never use up the delivery consumer's ack-pending limit); full streams refuse (`discard=new`), redelivery is unlimited, and `Nats-Msg-Id` is never set, since JetStream would drop retries and replays as duplicates.
+- Every publish waits until the broker stored it (`MessageBroker.publishEach`: RabbitMQ publisher confirm via `ConfirmingPublisher`, SQS a successful `SendMessage`, NATS a JetStream publish ack); `/audit/publish` answers 200 only after it. Ack a consumed message only after its outcome is stored. An ingest message the router cannot handle is retried 3× in place, then moved to the ingest DLQ (`IngestConsumer`, header `x-exception-message`).
 - Per-pipeline `retry` (`maxAttempts`, `maxAge`) and `batch` (`enabled`, `maxSize`) in tenant files. Poison (4xx, malformed transformer output) is dead-lettered, never dropped.
 - Pipelines are independent — one failing never delays or repeats delivery to the others.
 - **Pipeline steps** (`labs64.io-docs/modules/auditflow/configuring-pipelines`, "Pipeline steps and the step context"): a pipeline has either `transformer(s)` + `sink` (one step) or `steps`, never both (`tenant/PipelineShape`, checked at parse). `PipelineExecutor` runs every pipeline as a list of steps (`getEffectiveSteps()`); a sink's returned `context` goes, under the step name, to later steps' transformers as the event's top-level `context` (≤ 4 KiB, `MAX_CONTEXT_BYTES`). A failure after a finished step carries `StepProgress` in `x-auditflow-steps-done` / `x-auditflow-context` (`DeliveryHeaders.CARRIED`), so retry, defer and DLQ replay resume there (a replay of an entry dead-lettered as `MALFORMED` starts over: its progress may be what could not be read). `context` is reserved in `AuditEvent`: ingest refuses a non-empty one, `JacksonConfig` never writes it, and `PipelineExecutor` removes one an event still brought along before any step sees it. Steps of one pipeline are coupled on purpose; pipelines stay independent.
@@ -43,11 +43,11 @@ Multi-tenant by construction: every pipeline belongs to exactly one tenant, and 
 - **Tenant config source** (`tenants.source.mode`): `local-dir` (built-in default — `<tenantId>.yaml` files in a mounted dir, `tenants.source.local-dir.path`, 5s poll; compose mounts `./tenants`) or `gitops-configmap` (explicit; ConfigMaps labelled `auditflow.io/tenant`, fabric8 watch — set by the Helm chart).
 - **Onboarding** = add `tenants/<tenantId>.yaml` (local) or a labelled ConfigMap (k8s): `tenantId`, `enabled`, `quota` (rateLimitPerSec/burst), `pipelines` (same shape as before). Picked up live, no restart. Offboarding = remove it; in-flight events then quarantine (`TENANT_UNRESOLVED`).
 - **Ingest gate** (`TenantGate`, at `POST /audit/publish`): unprovisioned → `403 TENANT_NOT_PROVISIONED`, disabled → `403 TENANT_DISABLED`, over per-tenant quota → `429 TENANT_RATE_LIMITED` + `Retry-After`. Rate-limit backend: `tenants.ratelimit.backend` = `in-memory` (default, single replica) or `redis` (multi-replica, Lua token bucket; Helm sets it).
-- **Default broker credentials**: `guest/guest` stops the start (`DefaultBrokerCredentialsGuard`) unless `auditflow.broker.allow-default-credentials` is set, as the `local` profile and `docker-compose.yml` do.
+- **Default broker credentials**: `guest/guest` stops the start (`DefaultBrokerCredentialsGuard`) and so does NATS without any authentication (`NatsBrokerConfiguration`), unless `auditflow.broker.allow-default-credentials` is set, as the `local` profile and `docker-compose.yml` do.
 - **Redaction fails closed**: an enabled rule without a field or action stops the start, and a rule failing at runtime fails the publish rather than letting the raw value through.
 - **Legacy `auditflow.pipelines` fails startup** by design — move pipelines into `tenants/_platform.yaml`.
 - **Sink credentials**: `${secretRef:<key>}` in sink properties, resolved at delivery from the tenant's own store — `secretRef.resolver` = `env` (default, `AUDITFLOW_TENANT_<ID>_<KEY>`) or `k8s-secret` (Secret `auditflow-tenant-<id>-creds`). Missing key ⇒ retryable failure → DLQ, never a blank or another tenant's credential.
-- **Tenant-scoped DLQ**: one queue per tenant (RabbitMQ `labs64-audit-dlq.<tenant>`, SQS `<prefix>dlq-<tenant>`; one entry per failed pipeline) plus the legacy shared ingest DLQ filtered by tenant. `/actuator/dlq/<tenantId>` — GET to inspect (by pipeline and reason), POST to replay, **DELETE to purge (irreversible — discards entries instead of replaying them)**, both optionally for one `pipeline`; only that tenant's messages are touched, and there is no un-scoped DLQ operation.
+- **Tenant-scoped DLQ**: one queue per tenant (RabbitMQ `labs64-audit-dlq.<tenant>`, SQS `<prefix>dlq-<tenant>`, NATS subject `<prefix>dlq.<tenant>`; one entry per failed pipeline) plus the legacy shared ingest DLQ filtered by tenant. `/actuator/dlq/<tenantId>` — GET to inspect (by pipeline and reason), POST to replay, **DELETE to purge (irreversible — discards entries instead of replaying them)**, both optionally for one `pipeline`; only that tenant's messages are touched, and there is no un-scoped DLQ operation.
 - **Telemetry**: `auditflow.tenant.events{tenant,provider,outcome}` counter (outcomes: routed/delivered/quarantined/rejected:*) + Grafana `tenant` variable in the overview dashboard.
 - Core stays a router: it is read-only on tenant config in every profile and still has no database (see the settled decision above).
 
@@ -99,6 +99,7 @@ Both use the same plugin pattern — keep symmetric when editing one.
 just up          # build + start stack (incl. ClickHouse; `full` additionally starts Redis)
 just up obs      # stack + OTel + Tempo + Loki + Prometheus + Grafana
 just up sqs      # stack with the backend on Amazon SQS (ElasticMQ, docker-compose-sqs.yml)
+just up nats     # stack with the backend on NATS JetStream (docker-compose-nats.yml)
 just log sink    # tail a service (backend|transformer|sink|rabbitmq|clickhouse)
 just down        # stop   |   just clean = also remove volumes
 ```
@@ -165,7 +166,7 @@ cd auditflow-transformer && just run-local   # uvicorn :8081
 cd auditflow-sink        && just run-local   # uvicorn :8082
 ```
 
-Local URLs: Swagger `:8080/swagger-ui.html`, transformer/sink `:8081/docs` / `:8082/docs`, RabbitMQ `:15673` (guest/guest), ElasticMQ (SQS, `just up sqs`) `:9324`, Grafana `:3000` (admin/admin).
+Local URLs: Swagger `:8080/swagger-ui.html`, transformer/sink `:8081/docs` / `:8082/docs`, RabbitMQ `:15673` (guest/guest), ElasticMQ (SQS, `just up sqs`) `:9324`, NATS (`just up nats`) `:4222`, monitoring `:8222`, Grafana `:3000` (admin/admin).
 
 ## Gateway-edge regression suite (`tests/e2e/`)
 
@@ -212,7 +213,7 @@ a unique `extra.op` discriminator so at most one probe can ever match a given te
   read the two keys or the clock themselves: `auditflow_sdk.event_time` / `received_at` (sink and transformer SDK).
   A destination's own arrival time is named for what it is (`inserted_at`) and never reported on. Enforced by
   `tests/test_time_fields.py` in both Python services — keep new modules inside it, don't add exceptions.
-- **Credentials from env vars only** — `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD` have no defaults. SQS takes no credentials from configuration: the AWS SDK default chain (IRSA / Pod Identity on EKS).
+- **Credentials from env vars only** — `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD` have no defaults. SQS takes no credentials from configuration: the AWS SDK default chain (IRSA / Pod Identity on EKS). NATS: `AUDITFLOW_BROKER_NATS_*`, never in the server URL (refused at startup).
 - Backend tests: JUnit 5 + Spring Boot Test in `auditflow-be/src/test/java/`.
 - Python tests: pytest in `tests/` directories, run via `just test-transformer` / `just test-sink`.
 - Logging: SLF4J/Logback with logstash JSON encoder to stdout; `io.labs64` at DEBUG. trace_id/span_id MDC populated by the OTel Java Agent when observability is enabled.
@@ -223,7 +224,7 @@ a unique `extra.op` discriminator so at most one probe can ever match a given te
 |------|-------|
 | API contract | `auditflow-api/src/main/resources/openapi/openapi-audit-v1.yaml` |
 | Java client | `auditflow-api/src/main/java/io/labs64/auditflow/client/` |
-| Message broker (port, adapters, a new broker) | `auditflow-be/.../broker/` — `MessageBroker` + `broker/rabbit/`, `broker/sqs/`; config `auditflow.broker.*` in `application.yml`; tests use `InMemoryBroker` (port) and `FakeSqs` (SQS adapter) |
+| Message broker (port, adapters, a new broker) | `auditflow-be/.../broker/` — `MessageBroker` + `broker/rabbit/`, `broker/sqs/`, `broker/nats/`; config `auditflow.broker.*` in `application.yml`; tests use `InMemoryBroker` (port) `FakeSqs` (SQS adapter) and a real server through Testcontainers (NATS adapter, `NatsServer`; skipped without Docker) |
 | Pipeline config | per-tenant `tenants/<tenantId>.yaml` (local-dir; compose mounts `./tenants`) or labelled ConfigMap (k8s) — legacy global `auditflow.pipelines` fails startup |
 | Tenant model (registry/gate/providers) | `auditflow-be/src/main/java/io/labs64/audit/tenant/` |
 | Condition operator | `auditflow-be/.../service/ConditionEvaluator.java` |

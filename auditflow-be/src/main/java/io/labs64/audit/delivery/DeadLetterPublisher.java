@@ -14,7 +14,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * Writes one DLQ entry per failed pipeline delivery into the tenant's own DLQ, created on first use
- * by the broker adapter (RabbitMQ: {@code labs64-audit-dlq.<tenant>}; SQS: {@code <prefix>dlq-<tenant>}).
+ * by the broker adapter (RabbitMQ: {@code labs64-audit-dlq.<tenant>}; SQS: {@code <prefix>dlq-<tenant>}; NATS:
+ * the tenant's subject {@code <prefix>dlq.<tenant>} of the DLQ stream).
  * Tenant operations therefore only ever read their own queue. The publish is confirmed: a delivery
  * is acked only after its DLQ entry is stored, so nothing is lost between the delivery queue and the DLQ.
  */

@@ -152,7 +152,7 @@ paths:
         "413":
           description: >-
             Request body exceeds the limit: the gateway's request size limit, or the size the
-            configured message broker accepts for one event (about 1 MiB on Amazon SQS).
+            configured message broker accepts for one event (about 1 MiB on Amazon SQS and, by default, NATS).
           content:
             application/json:
               schema:
@@ -297,7 +297,7 @@ paths:
         "413":
           description: >-
             Request body exceeds the gateway's request size limit. An event of the batch that is
-            larger than the configured message broker accepts (about 1 MiB on Amazon SQS) is
+            larger than the configured message broker accepts (about 1 MiB on Amazon SQS and, by default, NATS) is
             rejected on its own with `VALIDATION_ERROR` instead.
           content:
             application/json:

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -43,10 +45,11 @@ class BrokerEnvironmentPostProcessorTest {
         assertThat(excludes(environment)).isEmpty();
     }
 
-    @Test
-    void sqsExcludesBootsRabbitAutoConfigurationAndKeepsExistingExclusions() {
+    @ParameterizedTest
+    @ValueSource(strings = { "sqs", "nats" })
+    void anotherBrokerExcludesBootsRabbitAutoConfigurationAndKeepsExistingExclusions(String type) {
         // The Helm chart's no-Redis setup lists its own exclusions as an indexed list.
-        StandardEnvironment environment = environment(Map.of("auditflow.broker.type", "sqs",
+        StandardEnvironment environment = environment(Map.of("auditflow.broker.type", type,
                 "spring.autoconfigure.exclude[0]", "org.example.RedisAutoConfiguration"));
 
         processor.postProcessEnvironment(environment, null);

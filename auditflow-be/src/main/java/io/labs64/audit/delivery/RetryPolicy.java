@@ -11,7 +11,7 @@ public record RetryPolicy(int maxAttempts, Duration maxAge) {
 
     /**
      * Redelivery delays, shortest first. Attempt n waits {@code TIERS[min(n-1, last)]}. Every broker
-     * adapter supports exactly these (RabbitMQ: one delay queue per tier).
+     * adapter supports exactly these (RabbitMQ: one delay queue per tier; NATS: one delay subject and consumer per tier).
      */
     public static final List<Duration> TIERS = List.of(
             Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMinutes(2), Duration.ofMinutes(10),
@@ -31,6 +31,16 @@ public record RetryPolicy(int maxAttempts, Duration maxAge) {
     public static Duration delayAfter(int failedAttempts) {
         int index = Math.max(0, Math.min(failedAttempts - 1, TIERS.size() - 1));
         return TIERS.get(index);
+    }
+
+    /** The shortest tier that is at least {@code delay} (the longest tier if none is). */
+    public static Duration tierFor(Duration delay) {
+        for (Duration tier : TIERS) {
+            if (tier.compareTo(delay) >= 0) {
+                return tier;
+            }
+        }
+        return TIERS.get(TIERS.size() - 1);
     }
 
     /** Delay used when backpressure defers a delivery (no attempt spent). */

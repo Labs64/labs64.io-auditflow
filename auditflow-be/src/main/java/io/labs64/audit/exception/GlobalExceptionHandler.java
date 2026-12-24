@@ -135,7 +135,7 @@ public class GlobalExceptionHandler {
 
     /**
      * Handle {@link EventTooLargeException} — the event is larger than the message broker accepts
-     * (e.g. 1 MiB on Amazon SQS). HTTP 413, never retried.
+     * (e.g. 1 MiB on Amazon SQS, max_payload on NATS). HTTP 413, never retried.
      */
     @ExceptionHandler(EventTooLargeException.class)
     public ResponseEntity<ErrorResponse> handleEventTooLarge(EventTooLargeException ex) {

@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /**
  * Where a message goes, in the application's terms. Each adapter maps a destination to its own
- * objects (RabbitMQ: exchange + routing key; SQS: queue + delivery delay).
+ * objects (RabbitMQ: exchange + routing key; SQS: queue + delivery delay; NATS: stream + subject).
  *
  * <pre>
  * INGEST      accepted events, consumed by the router

@@ -6,6 +6,7 @@
 #   just up          → start stack (default)
 #   just up otel     → start stack + observability
 #   just up sqs      → start stack on Amazon SQS (ElasticMQ) instead of RabbitMQ
+#   just up nats     → start stack on NATS JetStream instead of RabbitMQ
 #   just test        → run all tests
 #   just down        → stop everything
 #   just clean       → stop + remove volumes (full reset)
@@ -32,6 +33,7 @@ _urls:
     @echo "  Sink API:           http://localhost:8082/docs"
     @echo "  RabbitMQ UI:        http://localhost:15673  (guest/guest)"
     @echo "  SQS (just up sqs):  http://localhost:9324   (ElasticMQ; aws --endpoint-url ... sqs list-queues)"
+    @echo "  NATS (just up nats): http://localhost:8222  (monitoring; client port 4222, auditflow/auditflow)"
     @echo "  ClickHouse Play:    http://localhost:8123/play  (auditflow/auditflow)"
     @echo ""
     @echo "  ClickHouse round trip: just notebook-getting-started  (section 6)"
@@ -44,7 +46,7 @@ _urls:
 
 # Stop all known stacks to free ports
 _stop-all:
-    @docker compose -f docker-compose.yml -f docker-compose-observability.yml -f docker-compose-sqs.yml down 2>/dev/null || true
+    @docker compose -f docker-compose.yml -f docker-compose-observability.yml -f docker-compose-sqs.yml -f docker-compose-nats.yml down 2>/dev/null || true
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stack
@@ -54,21 +56,24 @@ _stop-all:
 # Args (any order, space-separated, case-sensitive):
 #   obs | otel | yes | true | 1  → add the observability overlay (docker-compose-observability.yml)
 #   sqs                          → run the backend on Amazon SQS (ElasticMQ, docker-compose-sqs.yml)
+#   nats                         → run the backend on NATS JetStream (docker-compose-nats.yml); not together with sqs
 # Unrecognized tokens (e.g. wrong case, typos) are ignored but print a warning to stderr.
 #
 # Build the JAR, then build and start the stack, optionally with the observability overlay
 up *args: build-be
+    @{{ if args =~ '(^|\s)sqs(\s|$)' { if args =~ '(^|\s)nats(\s|$)' { "echo 'just up: choose one broker, sqs or nats' >&2; exit 1" } else { "true" } } else { "true" } }}
     @just _stop-all
     @for token in {{ args }}; do \
         case "$token" in \
-            obs|otel|yes|true|1|sqs) ;; \
-            *) echo "WARN: just up: unrecognized argument '$token' (accepted: obs, otel, yes, true, 1, sqs)" >&2 ;; \
+            obs|otel|yes|true|1|sqs|nats) ;; \
+            *) echo "WARN: just up: unrecognized argument '$token' (accepted: obs, otel, yes, true, 1, sqs, nats)" >&2 ;; \
         esac; \
     done
     @docker compose \
         -f docker-compose.yml \
         {{ if args =~ '(^|\s)(obs|otel|yes|true|1)(\s|$)' { "-f docker-compose-observability.yml" } else { "" } }} \
         {{ if args =~ '(^|\s)sqs(\s|$)' { "-f docker-compose-sqs.yml" } else { "" } }} \
+        {{ if args =~ '(^|\s)nats(\s|$)' { "-f docker-compose-nats.yml" } else { "" } }} \
         up --build -d
     @just _urls
 
@@ -78,7 +83,7 @@ down:
 
 # Stop and remove all containers and volumes
 clean:
-    @docker compose -f docker-compose.yml -f docker-compose-observability.yml -f docker-compose-sqs.yml down -v --remove-orphans 2>/dev/null || true
+    @docker compose -f docker-compose.yml -f docker-compose-observability.yml -f docker-compose-sqs.yml -f docker-compose-nats.yml down -v --remove-orphans 2>/dev/null || true
 
 # Show current container status
 status:
